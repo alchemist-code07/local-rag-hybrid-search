@@ -1,14 +1,57 @@
 import math
+from pathlib import Path
+
 import ollama
+from pypdf import PdfReader
 
 EMBED_MODEL = "nomic-embed-text"
 CHAT_MODEL = "llama3.2:3b"
+DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
-# 1. LOAD + CHUNK: each paragraph (separated by a blank line) is one chunk
-def load_chunks(path):
-    with open(path, encoding="utf-8") as f:
-        return [p.strip() for p in f.read().split("\n\n") if p.strip()]
+def read_text_file(path: Path) -> str:
+    """Read a UTF-8 plain-text or Markdown file."""
+    return path.read_text(encoding="utf-8")
+
+
+def read_pdf_file(path: Path) -> str:
+    """Extract text from all pages of a PDF file."""
+    reader = PdfReader(path)
+    return "\n\n".join(page.extract_text() or "" for page in reader.pages)
+
+
+READERS = {
+    ".txt": read_text_file,
+    ".md": read_text_file,
+    ".pdf": read_pdf_file,
+}
+
+
+# 1. LOAD + CHUNK: recursively read files in data/ (read-only) and split paragraphs into chunks
+def load_chunks(data_dir: Path = DATA_DIR) -> list[str]:
+    """Recursively load supported files from data_dir and split them into paragraph chunks."""
+    if not data_dir.exists():
+        data_dir.mkdir(parents=True, exist_ok=True)
+        print(f"Directory '{data_dir}' was not found. Created an empty folder.")
+        return []
+    if not data_dir.is_dir():
+        print(f"Error: '{data_dir}' exists but is not a directory.")
+        return []
+
+    chunks = []
+    for path in sorted(data_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        reader = READERS.get(path.suffix.lower())
+        if reader is None:
+            continue
+        try:
+            text = reader(path).replace("\r\n", "\n")
+        except Exception as exc:
+            print(f"Warning: skipping {path}: {exc}")
+            continue
+        chunks.extend(p.strip() for p in text.split("\n\n") if p.strip())
+    return chunks
 
 
 # 2. EMBED: turn text into a list of numbers that captures its meaning
@@ -41,7 +84,10 @@ def answer(question, chunks):
 
 
 def main():
-    chunks = load_chunks("notes.txt")
+    chunks = load_chunks()
+    if not chunks:
+        print(f"No readable content found. Add .txt, .md, or .pdf files to '{DATA_DIR}' and re-run.")
+        return
     index = [(c, embed("search_document: " + c)) for c in chunks]
     print(f"Indexed {len(index)} chunks. Type 'exit' to quit.")
 
