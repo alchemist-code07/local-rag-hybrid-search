@@ -1,0 +1,158 @@
+[
+  {
+    "question": "After how long without motion does the Kestrel K7 sleep, and what wakes it?",
+    "expected_text": "The Kestrel K7 enters deep sleep after exactly 47 seconds without motion, and only the amber wire can wake it again.",
+    "expected_source": "kestrel_k7.md",
+    "trap": "boundary 120"
+  },
+  {
+    "question": "How many readings can the Kestrel K7 store and what happens after that?",
+    "expected_text": "The Kestrel K7 stores at most 312 readings in flash memory, after which the oldest entry is silently overwritten by the newest.",
+    "expected_source": "kestrel_k7.md",
+    "trap": "boundary 240"
+  },
+  {
+    "question": "What must be done for a Kestrel K7 firmware update and which error appears otherwise?",
+    "expected_text": "For firmware updates the Kestrel K7 requires the jumper on pin 14 to be closed, otherwise the upload fails with code E-417.",
+    "expected_source": "kestrel_k7.md",
+    "trap": "boundary 360"
+  },
+  {
+    "question": "After how long does the Kestrel K7R sleep, and which wire wakes it?",
+    "expected_text": "The Kestrel K7R enters deep sleep after exactly 74 seconds without motion, and only the violet wire can wake it again.",
+    "expected_source": "kestrel_k7r.md",
+    "trap": "near duplicate"
+  },
+  {
+    "question": "What is the reading capacity of the Kestrel K7R and what happens when full?",
+    "expected_text": "The Kestrel K7R stores at most 213 readings in flash memory, after which new entries are rejected until the log is cleared.",
+    "expected_source": "kestrel_k7r.md",
+    "trap": "near duplicate"
+  },
+  {
+    "question": "Which pin does the K7R need for updates and what is the error code?",
+    "expected_text": "For firmware updates the Kestrel K7R requires the jumper on pin 41 to be closed, otherwise the upload fails with code E-471.",
+    "expected_source": "kestrel_k7r.md",
+    "trap": "near duplicate"
+  },
+  {
+    "question": "When is it unsafe to restart the Heron Gateway and why?",
+    "expected_text": "Although many guides suggest restarting it daily, the Heron Gateway must never be restarted while the blue lamp is lit, because pending messages are lost.",
+    "expected_source": "heron_gateway.md",
+    "trap": "negation"
+  },
+  {
+    "question": "What is the full sequence the Heron Gateway follows when the uplink drops?",
+    "expected_text": "When the uplink drops, the Heron Gateway first buffers messages in memory for ninety seconds, then moves them to the card, then retries every five minutes, and finally, after six failed attempts, raises alarm H-09 and switches to the backup radio until an operator confirms.",
+    "expected_source": "heron_gateway.md",
+    "trap": "long span: needs overlap above 30"
+  },
+  {
+    "question": "How do I reset the administrator password on the Heron Gateway?",
+    "expected_text": "The administrator password reset on the Heron Gateway needs the side switch held for 12 seconds while the antenna is disconnected.",
+    "expected_source": "heron_gateway.md",
+    "trap": "boundary 360"
+  },
+  {
+    "question": "What is the maximum safe duty cycle of the Otter Pump in summer and in shade?",
+    "expected_text": "Its maximum safe duty cycle is 35 percent in summer, but the figure rises to 60 percent when the tank is shaded.",
+    "expected_source": "otter_pump.md",
+    "trap": "pronoun: product name not in sentence"
+  },
+  {
+    "question": "Can the Otter Pump share a regulator with the camera?",
+    "expected_text": "This unit draws 1.8 amperes at startup, so it must not share a regulator with the camera or the radio board.",
+    "expected_source": "otter_pump.md",
+    "trap": "pronoun: product name not in sentence"
+  },
+  {
+    "question": "How does the Otter Pump signal a dry run?",
+    "expected_text": "It reports a dry run with three short beeps followed by one long beep, and then locks for ten minutes.",
+    "expected_source": "otter_pump.md",
+    "trap": "pronoun: product name not in sentence"
+  },
+  {
+    "question": "Why would the Falcon Drone refuse to arm?",
+    "expected_text": "The Falcon Drone refuses to arm when the compass variance exceeds 0.62, even if every other preflight check has passed.",
+    "expected_source": "falcon_drone.pdf",
+    "expected_page": 1,
+    "trap": "boundary on page 1"
+  },
+  {
+    "question": "At what cell voltage must the Falcon Drone land?",
+    "expected_text": "Land the Falcon Drone immediately once any single cell reads below 3.45 volts, regardless of the percentage shown on screen.",
+    "expected_source": "falcon_drone.pdf",
+    "expected_page": 2,
+    "trap": "boundary on page 2"
+  },
+  {
+    "question": "What voltage should Falcon Drone batteries be stored at?",
+    "expected_text": "For storage longer than nine days, the Falcon Drone battery should be left at 3.82 volts per cell in a cool room.",
+    "expected_source": "falcon_drone.pdf",
+    "expected_page": 3,
+    "trap": "boundary 240 on page 3"
+  },
+  {
+    "question": "What card sizes does the Lynx Camera accept and which need formatting?",
+    "expected_text": "The Lynx Camera accepts cards up to 256 gigabytes, but cards above 64 gigabytes must be formatted inside the camera first.",
+    "expected_source": "lynx_camera.pdf",
+    "expected_page": 1,
+    "trap": "boundary"
+  },
+  {
+    "question": "When does Lynx Camera night mode switch on and off?",
+    "expected_text": "Night mode on the Lynx Camera switches on below 4 lux and stays on until light exceeds 11 lux for twenty seconds.",
+    "expected_source": "lynx_camera.pdf",
+    "expected_page": 2,
+    "trap": "two similar numbers"
+  },
+  {
+    "question": "What is the difference between Lynx errors L-22 and L-23?",
+    "expected_text": "Error L-22 on the Lynx Camera means the lens heater has failed, while error L-23 means only that its sensor is unplugged.",
+    "expected_source": "lynx_camera.pdf",
+    "expected_page": 3,
+    "trap": "exact codes"
+  },
+  {
+    "question": "How should the Badger Valve be mounted?",
+    "expected_text": "Mount the Badger Valve with the arrow pointing downstream and leave at least 9 centimetres of straight pipe before the inlet.",
+    "expected_source": "badger_valve.pdf",
+    "expected_page": 1,
+    "trap": "boundary"
+  },
+  {
+    "question": "How often is the Badger Valve seal replaced?",
+    "expected_text": "The Badger Valve seal is replaced every 1400 cycles or every seven months, whichever of the two happens to come first.",
+    "expected_source": "badger_valve.pdf",
+    "expected_page": 2,
+    "trap": "boundary"
+  },
+  {
+    "question": "What are the steps when the Badger Valve jams open?",
+    "expected_text": "If the Badger Valve jams open, first cut the control power, then close the upstream hand valve, then wait two full minutes for pressure to fall, then turn the red override a quarter turn, and only after the gauge reads zero remove the four cap screws in a diagonal order.",
+    "expected_source": "badger_valve.pdf",
+    "expected_page": 3,
+    "trap": "long span: needs overlap above 30"
+  },
+  {
+    "question": "How often does the Moth Beacon transmit?",
+    "expected_text": "The Moth Beacon transmits every 8 seconds on channel 37 and slows to once per minute when its battery is nearly empty.",
+    "expected_source": "moth_beacon.pdf",
+    "expected_page": 1,
+    "trap": "boundary"
+  },
+  {
+    "question": "What is the indoor range of the Moth Beacon?",
+    "expected_text": "Indoors the Moth Beacon reaches about 18 metres, although a single concrete wall can cut that figure to roughly 5 metres.",
+    "expected_source": "moth_beacon.pdf",
+    "expected_page": 2,
+    "trap": "boundary"
+  },
+  {
+    "question": "How do I pair a Moth Beacon?",
+    "expected_text": "To pair a Moth Beacon, hold it flat against the reader until the light turns white, then release within 2 seconds.",
+    "expected_source": "moth_beacon.pdf",
+    "expected_page": 3,
+    "trap": "boundary"
+  }
+]
