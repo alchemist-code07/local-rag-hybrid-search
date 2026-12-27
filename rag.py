@@ -1,13 +1,16 @@
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import chromadb
 import ollama
 from pypdf import PdfReader
 from rank_bm25 import BM25Okapi
+from sentence_transformers import CrossEncoder
 
 EMBED_MODEL = "nomic-embed-text"
 CHAT_MODEL = "llama3.2:3b"
+RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 DATA_DIR = Path(__file__).resolve().parent / "data"
 DB_PATH = Path(__file__).resolve().parent / "chroma_db"
 COLLECTION_NAME = "docs"
@@ -341,7 +344,7 @@ def fuse(result_lists: list[list[dict]], k: int, c: int = RRF_K) -> list[dict]:
     return [by_id[i] for i in best]
 
 
-def retrieve(question: str, index, k: int = 3, wide: int = CANDIDATE_K) -> list[dict]:
+def hybrid_search(question: str, index, k: int = 3, wide: int = CANDIDATE_K) -> list[dict]:
     """Fuse vector search and BM25 keyword search candidates with RRF."""
     pool = max(wide, k)
     return fuse(
@@ -351,6 +354,27 @@ def retrieve(question: str, index, k: int = 3, wide: int = CANDIDATE_K) -> list[
         ],
         k,
     )
+
+
+@lru_cache(maxsize=1)
+def get_reranker() -> CrossEncoder:
+    """Load the local CrossEncoder model once on first query."""
+    return CrossEncoder(RERANK_MODEL)
+
+
+def rerank(question: str, chunks: list[dict], k: int) -> list[dict]:
+    """Score (question, chunk) pairs together with a CrossEncoder and keep top k."""
+    if not chunks or k <= 0:
+        return []
+    scores = get_reranker().predict([(question, c["text"]) for c in chunks])
+    order = sorted(range(len(chunks)), key=lambda i: scores[i], reverse=True)
+    return [chunks[i] for i in order[:k]]
+
+
+def retrieve(question: str, index, k: int = 3, wide: int = CANDIDATE_K) -> list[dict]:
+    """Fetch top hybrid candidates, then rerank them carefully down to k."""
+    pool = max(wide, k)
+    return rerank(question, hybrid_search(question, index, k=pool, wide=pool), k)
 
 
 # 4. GENERATE: ask the LLM to answer using only those chunks

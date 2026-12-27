@@ -2,3 +2,5 @@ ollama
 pypdf
 chromadb
 rank-bm25
+sentence-transformers
+streamlit
