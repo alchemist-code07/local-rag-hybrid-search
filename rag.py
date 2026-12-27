@@ -1,15 +1,20 @@
-import math
 import re
 from pathlib import Path
 
+import chromadb
 import ollama
 from pypdf import PdfReader
+from rank_bm25 import BM25Okapi
 
 EMBED_MODEL = "nomic-embed-text"
 CHAT_MODEL = "llama3.2:3b"
 DATA_DIR = Path(__file__).resolve().parent / "data"
+DB_PATH = Path(__file__).resolve().parent / "chroma_db"
+COLLECTION_NAME = "docs"
 CHUNK_SIZE = 120
-CHUNK_OVERLAP = 30
+CHUNK_OVERLAP = 40
+CANDIDATE_K = 10
+RRF_K = 60
 
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
@@ -33,6 +38,16 @@ def split_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) 
     return chunks
 
 
+def format_source(source: str, page: int = 0, heading: str = "") -> str:
+    """Format a human-readable location label for headers and printed citations."""
+    parts = [source]
+    if page > 0:
+        parts.append(f"Page {page}")
+    if heading:
+        parts.append(heading)
+    return " | ".join(parts)
+
+
 def chunk_with_header(
     body: str,
     header: str,
@@ -48,16 +63,28 @@ def chunk_with_header(
     return [f"{header}\n{piece}" for piece in split_text(body, size=body_size, overlap=overlap)]
 
 
-def chunk_text_file(path: Path) -> list[str]:
-    """Load a plain-text file and split it into overlapping chunks with source header."""
+def make_chunk_dicts(body: str, source: str, page: int = 0, heading: str = "") -> list[dict]:
+    """Split a section/page body and wrap each slice with source/page/heading metadata."""
+    label = format_source(source, page=page, heading=heading)
+    pieces = chunk_with_header(body, f"[{label}]")
+    return [
+        {"source": source, "page": page, "heading": heading, "text": piece}
+        for piece in pieces
+    ]
+
+
+def chunk_text_file(path: Path, source: str | None = None) -> list[dict]:
+    """Load a plain-text file and split it into overlapping chunk dictionaries."""
+    src = source or path.name
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    return chunk_with_header(text, f"[{path.name}]")
+    return make_chunk_dicts(text, source=src)
 
 
-def chunk_markdown_file(path: Path) -> list[str]:
+def chunk_markdown_file(path: Path, source: str | None = None) -> list[dict]:
     """Split a Markdown file by headings (ignoring fenced code) and carry heading breadcrumbs."""
+    src = source or path.name
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    chunks: list[str] = []
+    chunks: list[dict] = []
     stack: list[tuple[int, str]] = []
     body_lines: list[str] = []
     fence_char: str | None = None
@@ -66,8 +93,7 @@ def chunk_markdown_file(path: Path) -> list[str]:
     def flush_section() -> None:
         body = "\n".join(body_lines)
         trail = " > ".join(heading for _, heading in stack)
-        header = f"[{path.name} | {trail}]" if trail else f"[{path.name}]"
-        chunks.extend(chunk_with_header(body, header))
+        chunks.extend(make_chunk_dicts(body, source=src, heading=trail))
 
     for line in text.splitlines():
         fence_match = FENCE_RE.match(line)
@@ -144,16 +170,16 @@ def extract_pdf_headings(reader: PdfReader) -> dict[int, list[str]]:
     return by_page
 
 
-def chunk_pdf_file(path: Path) -> list[str]:
+def chunk_pdf_file(path: Path, source: str | None = None) -> list[dict]:
     """Chunk a PDF per page with page numbers and bookmark headings (when present)."""
+    src = source or path.name
     reader = PdfReader(path)
     headings = extract_pdf_headings(reader)
-    chunks: list[str] = []
+    chunks: list[dict] = []
     for page_num, page in enumerate(reader.pages, 1):
         page_text = (page.extract_text() or "").replace("\r\n", "\n")
         trail = " > ".join(headings.get(page_num, []))
-        header = f"[{path.name} | Page {page_num} | {trail}]" if trail else f"[{path.name} | Page {page_num}]"
-        chunks.extend(chunk_with_header(page_text, header))
+        chunks.extend(make_chunk_dicts(page_text, source=src, page=page_num, heading=trail))
     return chunks
 
 
@@ -165,8 +191,8 @@ LOADERS = {
 
 
 # 1. LOAD + CHUNK: recursively read files in data/ (read-only) with section/page boundaries
-def load_chunks(data_dir: Path = DATA_DIR) -> list[str]:
-    """Recursively load supported files from data_dir into overlapping, topic-labeled chunks."""
+def load_chunks(data_dir: Path = DATA_DIR) -> list[dict]:
+    """Recursively load supported files from data_dir into chunk dictionaries with unique IDs."""
     if not data_dir.exists():
         data_dir.mkdir(parents=True, exist_ok=True)
         print(f"Directory '{data_dir}' was not found. Created an empty folder.")
@@ -175,41 +201,161 @@ def load_chunks(data_dir: Path = DATA_DIR) -> list[str]:
         print(f"Error: '{data_dir}' exists but is not a directory.")
         return []
 
-    chunks = []
+    chunks: list[dict] = []
     for path in sorted(data_dir.rglob("*")):
         if not path.is_file():
             continue
         loader = LOADERS.get(path.suffix.lower())
         if loader is None:
             continue
+        rel_source = path.relative_to(data_dir).as_posix()
         try:
-            chunks.extend(loader(path))
+            file_chunks = loader(path, rel_source)
         except Exception as exc:
             print(f"Warning: skipping {path}: {exc}")
             continue
+        page_counts: dict[int, int] = {}
+        for chunk in file_chunks:
+            page = chunk["page"]
+            idx = page_counts.get(page, 0)
+            page_counts[page] = idx + 1
+            chunk["id"] = f"{rel_source}:{page}:{idx}"
+            chunks.append(chunk)
     return chunks
 
 
-# 2. EMBED: turn text into a list of numbers that captures its meaning
-def embed(text):
+# 2. EMBED + STORE: compute vectors once and persist them in ChromaDB
+def embed(text: str) -> list[float]:
     return ollama.embed(model=EMBED_MODEL, input=text)["embeddings"][0]
 
 
-def cosine(a, b):
-    dot = sum(x * y for x, y in zip(a, b))
-    return dot / (math.hypot(*a) * math.hypot(*b))
+def build_index(data_dir: Path = DATA_DIR, db_path: Path = DB_PATH):
+    """Sync chunks from data_dir into a persistent ChromaDB collection."""
+    chunks = load_chunks(data_dir)
+    if not chunks:
+        return None
+
+    client = chromadb.PersistentClient(path=str(db_path))
+    col = client.get_or_create_collection(
+        COLLECTION_NAME,
+        metadata={"hnsw:space": "cosine"},
+    )
+
+    stored = col.get(include=["documents", "metadatas"])
+    old_docs = dict(zip(stored["ids"], stored["documents"]))
+    old_meta = dict(zip(stored["ids"], stored["metadatas"]))
+
+    stale_ids = list(set(old_docs) - {c["id"] for c in chunks})
+    if stale_ids:
+        col.delete(ids=stale_ids)
+
+    to_upsert = []
+    for c in chunks:
+        meta = {"source": c["source"], "page": c["page"], "heading": c["heading"]}
+        if old_docs.get(c["id"]) == c["text"] and old_meta.get(c["id"]) == meta:
+            continue
+        to_upsert.append((c, meta))
+
+    for start in range(0, len(to_upsert), 64):
+        batch = to_upsert[start:start + 64]
+        embeddings = ollama.embed(
+            model=EMBED_MODEL,
+            input=["search_document: " + c["text"] for c, _ in batch],
+        )["embeddings"]
+        col.upsert(
+            ids=[c["id"] for c, _ in batch],
+            documents=[c["text"] for c, _ in batch],
+            embeddings=embeddings,
+            metadatas=[meta for _, meta in batch],
+        )
+    return col
 
 
-# 3. RETRIEVE: find the chunks closest in meaning to the question
-def retrieve(question, index, k=2):
-    q = embed("search_query: " + question)
-    ranked = sorted(index, key=lambda item: cosine(q, item[1]), reverse=True)
-    return [chunk for chunk, _ in ranked[:k]]
+# 3. RETRIEVE: combine vector similarity and BM25 keyword matches via RRF
+def vector_search(question: str, index, k: int = 3) -> list[dict]:
+    count = index.count()
+    if count == 0 or k <= 0:
+        return []
+    res = index.query(
+        query_embeddings=[embed("search_query: " + question)],
+        n_results=min(k, count),
+    )
+    return [
+        {
+            "id": chunk_id,
+            "text": doc,
+            "source": meta["source"],
+            "page": meta["page"],
+            "heading": meta["heading"],
+        }
+        for chunk_id, doc, meta in zip(
+            res["ids"][0], res["documents"][0], res["metadatas"][0]
+        )
+    ]
+
+
+def tokenize(text: str) -> list[str]:
+    """Split text into lowercase word/number tokens for BM25 matching."""
+    return re.findall(r"\w+", text.lower())
+
+
+def all_chunks(index) -> list[dict]:
+    """Fetch all stored chunks and metadata from ChromaDB for keyword scoring."""
+    res = index.get(include=["documents", "metadatas"])
+    return [
+        {
+            "id": chunk_id,
+            "text": doc,
+            "source": meta["source"],
+            "page": meta["page"],
+            "heading": meta["heading"],
+        }
+        for chunk_id, doc, meta in zip(
+            res["ids"], res["documents"], res["metadatas"]
+        )
+    ]
+
+
+def keyword_search(question: str, chunks: list[dict], k: int) -> list[dict]:
+    """Rank chunks with BM25 and drop results with zero question-word overlap."""
+    if not chunks or k <= 0:
+        return []
+    words = set(tokenize(question))
+    if not words:
+        return []
+    bm25 = BM25Okapi([tokenize(c["text"]) for c in chunks])
+    scores = bm25.get_scores(tokenize(question))
+    order = sorted(range(len(chunks)), key=lambda i: scores[i], reverse=True)
+    return [chunks[i] for i in order if words & set(tokenize(chunks[i]["text"]))][:k]
+
+
+def fuse(result_lists: list[list[dict]], k: int, c: int = RRF_K) -> list[dict]:
+    """Reciprocal Rank Fusion: combine rankings using positions only."""
+    scores: dict[str, float] = {}
+    by_id: dict[str, dict] = {}
+    for results in result_lists:
+        for rank, chunk in enumerate(results, 1):
+            scores[chunk["id"]] = scores.get(chunk["id"], 0.0) + 1 / (c + rank)
+            by_id[chunk["id"]] = chunk
+    best = sorted(scores, key=scores.get, reverse=True)[:k]
+    return [by_id[i] for i in best]
+
+
+def retrieve(question: str, index, k: int = 3, wide: int = CANDIDATE_K) -> list[dict]:
+    """Fuse vector search and BM25 keyword search candidates with RRF."""
+    pool = max(wide, k)
+    return fuse(
+        [
+            vector_search(question, index, pool),
+            keyword_search(question, all_chunks(index), pool),
+        ],
+        k,
+    )
 
 
 # 4. GENERATE: ask the LLM to answer using only those chunks
 def answer(question, chunks):
-    context = "\n\n".join(chunks)
+    context = "\n\n".join(c["text"] for c in chunks)
     prompt = (
         "Answer using only the context below. "
         "If the answer is not there, say you don't know.\n\n"
@@ -219,13 +365,23 @@ def answer(question, chunks):
     return reply["message"]["content"]
 
 
+def print_sources(chunks: list[dict]) -> None:
+    """Print deduplicated file, page, and heading locations directly from chunk metadata."""
+    labels = list(dict.fromkeys(
+        format_source(c["source"], page=c["page"], heading=c["heading"])
+        for c in chunks
+    ))
+    print("\n--- sources ---")
+    for n, label in enumerate(labels, 1):
+        print(f"[{n}] {label}")
+
+
 def main():
-    chunks = load_chunks()
-    if not chunks:
+    index = build_index()
+    if index is None:
         print(f"No readable content found. Add .txt, .md, or .pdf files to '{DATA_DIR}' and re-run.")
         return
-    index = [(c, embed("search_document: " + c)) for c in chunks]
-    print(f"Indexed {len(index)} chunks. Type 'exit' to quit.")
+    print(f"Ready: {index.count()} chunks in '{DB_PATH.name}/'. Type 'exit' to quit.")
 
     while True:
         question = input("\nAsk: ").strip()
@@ -236,9 +392,10 @@ def main():
         found = retrieve(question, index)
         print("\n--- retrieved ---")
         for c in found:
-            print("-", c[:80])
+            print("-", c["text"][:80].replace("\n", " "))
         print("\n--- answer ---")
         print(answer(question, found))
+        print_sources(found)
 
 
 if __name__ == "__main__":

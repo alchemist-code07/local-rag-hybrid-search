@@ -1,2 +1,4 @@
 ollama
 pypdf
+chromadb
+rank-bm25

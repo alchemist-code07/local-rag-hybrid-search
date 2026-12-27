@@ -1,0 +1,62 @@
+[
+  {
+    "question": "What does the bulletin say about EN-55?",
+    "expected_text": "Bulletin SB-09: a C2 installed within two metres of a misting line must use the sealed enclosure EN-55, whatever the manual says.",
+    "expected_source": "safety_bulletins.pdf"
+  },
+  {
+    "question": "What is SB-09 about?",
+    "expected_text": "Bulletin SB-09: a C2 installed within two metres of a misting line must use the sealed enclosure EN-55, whatever the manual says.",
+    "expected_source": "safety_bulletins.pdf"
+  },
+  {
+    "question": "What precaution does SB-12 require?",
+    "expected_text": "Bulletin SB-12: unplug the rain sensor before replacing a vent motor, because a shower can drive the roof shut on your hand.",
+    "expected_source": "safety_bulletins.pdf"
+  },
+  {
+    "question": "What advice does SB-15 withdraw?",
+    "expected_text": "Bulletin SB-15 withdraws the old advice to reset by pulling the fuse; press the recessed button for five seconds instead.",
+    "expected_source": "safety_bulletins.pdf"
+  },
+  {
+    "question": "Which controller does VM-204 fit?",
+    "expected_text": "VM-204 | vent motor | 12 V | fits C2 only",
+    "expected_source": "parts_catalogue.pdf"
+  },
+  {
+    "question": "What voltage is the VM-240?",
+    "expected_text": "VM-240 | vent motor | 24 V | fits C2S only",
+    "expected_source": "parts_catalogue.pdf"
+  },
+  {
+    "question": "Which model can use the RL-8?",
+    "expected_text": "RL-8 | relay board | 12 V | fits C2 only",
+    "expected_source": "parts_catalogue.pdf"
+  },
+  {
+    "question": "What does Q71 mean?",
+    "expected_text": "Code Q71 means the water tank float has been stuck for more than an hour.",
+    "expected_source": "error_codes.pdf"
+  },
+  {
+    "question": "What does Q17 mean?",
+    "expected_text": "Code Q17 means the soil probe is reading open circuit, usually because its plug has worked loose.",
+    "expected_source": "error_codes.pdf"
+  },
+  {
+    "question": "What happens when the supply drops below 10.8 volts?",
+    "expected_text": "Support confirmed that a chattering relay on a C2 is almost always caused by a supply that sags below 10.8 volts.",
+    "expected_source": "support_tickets.md"
+  },
+  {
+    "question": "What was confirmed in Ticket 131?",
+    "expected_text": "Support confirmed that a chattering relay on a C2 is almost always caused by a supply that sags below 10.8 volts.",
+    "expected_source": "support_tickets.md"
+  },
+  {
+    "question": "What changed in firmware 3.6?",
+    "expected_text": "Firmware 3.6 reduced the C2 offline watering window from 72 hours to 48 hours.",
+    "expected_source": "firmware_changelog.md"
+  }
+]

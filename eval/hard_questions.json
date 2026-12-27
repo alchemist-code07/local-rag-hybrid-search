@@ -1,0 +1,145 @@
+[
+  {
+    "question": "Why would the switching part on my 12-volt controller keep clicking?",
+    "answer": "the supply sags below 10.8 volts",
+    "evidence": [
+      "Support confirmed that a chattering relay on a C2 is almost always caused by a supply that sags below 10.8 volts."
+    ],
+    "trap": "paraphrase"
+  },
+  {
+    "question": "How long does Greenhouse North stay hot before the hatch lifts?",
+    "answer": "9 minutes",
+    "evidence": [
+      "Greenhouse North is controlled by a C2 on firmware 3.6, mounted one metre from the misting line.",
+      "From firmware 3.4 onward, the C2 waits nine minutes, not four, before opening the vent."
+    ],
+    "trap": "two-step"
+  },
+  {
+    "question": "How long does Greenhouse East stay hot before the hatch lifts?",
+    "answer": "4 minutes above 31 degrees",
+    "evidence": [
+      "Greenhouse East is controlled by a C2 that was never upgraded beyond firmware 3.2.",
+      "The C2 opens its roof vent when air temperature stays above 31 degrees for four consecutive minutes."
+    ],
+    "trap": "two-step, old firmware"
+  },
+  {
+    "question": "If broadband drops, how long will North keep watering?",
+    "answer": "48 hours",
+    "evidence": [
+      "Greenhouse North is controlled by a C2 on firmware 3.6, mounted one metre from the misting line.",
+      "Firmware 3.6 reduced the C2 offline watering window from 72 hours to 48 hours."
+    ],
+    "trap": "superseded value"
+  },
+  {
+    "question": "If broadband drops, how long will East keep watering?",
+    "answer": "72 hours",
+    "evidence": [
+      "Greenhouse East is controlled by a C2 that was never upgraded beyond firmware 3.2.",
+      "If the internet link is lost, the C2 keeps watering on its last saved schedule for up to 72 hours."
+    ],
+    "trap": "old value still applies"
+  },
+  {
+    "question": "Which roof motor should I order for Greenhouse South?",
+    "answer": "VM-240",
+    "evidence": [
+      "Greenhouse South is controlled by a C2S, mounted on the far wall away from any water.",
+      "VM-240 | vent motor | 24 V | fits C2S only"
+    ],
+    "trap": "two-step, table"
+  },
+  {
+    "question": "Which roof motor should I order for Greenhouse North?",
+    "answer": "VM-204",
+    "evidence": [
+      "Greenhouse North is controlled by a C2 on firmware 3.6, mounted one metre from the misting line.",
+      "VM-204 | vent motor | 12 V | fits C2 only"
+    ],
+    "trap": "two-step, table"
+  },
+  {
+    "question": "Does the North unit need any special casing?",
+    "answer": "yes, EN-55",
+    "evidence": [
+      "Greenhouse North is controlled by a C2 on firmware 3.6, mounted one metre from the misting line.",
+      "Bulletin SB-09: a C2 installed within two metres of a misting line must use the sealed enclosure EN-55, whatever the manual says."
+    ],
+    "trap": "exception"
+  },
+  {
+    "question": "A sensor cable in the dirt came unplugged. What will an up-to-date unit display?",
+    "answer": "Q17",
+    "evidence": [
+      "Code Q17 means the soil probe is reading open circuit, usually because its plug has worked loose."
+    ],
+    "trap": "paraphrase"
+  },
+  {
+    "question": "What is wrong when the screen says Q71?",
+    "answer": "tank float stuck over an hour",
+    "evidence": [
+      "Code Q71 means the water tank float has been stuck for more than an hour."
+    ],
+    "trap": "look-alike code"
+  },
+  {
+    "question": "The orange light blinks in two pairs. What happened?",
+    "answer": "vent motor stalled",
+    "evidence": [
+      "When the amber lamp flashes twice, pauses, then flashes twice again, the vent motor has stalled."
+    ],
+    "trap": "paraphrase"
+  },
+  {
+    "question": "Will my C2S seedlings get water through a three-day internet outage?",
+    "answer": "no, it stops after 12 hours",
+    "evidence": [
+      "If the internet link is lost, the C2S stops watering after 12 hours to protect seedlings."
+    ],
+    "trap": "look-alike model"
+  },
+  {
+    "question": "What must I disconnect before swapping the thing that moves the roof?",
+    "answer": "the rain sensor",
+    "evidence": [
+      "Bulletin SB-12: unplug the rain sensor before replacing a vent motor, because a shower can drive the roof shut on your hand."
+    ],
+    "trap": "paraphrase"
+  },
+  {
+    "question": "My controller is frozen. How do I restart it?",
+    "answer": "hold the recessed button 5 seconds, not the fuse",
+    "evidence": [
+      "Bulletin SB-15 withdraws the old advice to reset by pulling the fuse; press the recessed button for five seconds instead."
+    ],
+    "trap": "withdrawn advice"
+  },
+  {
+    "question": "How warm must it get before the C2S opens up?",
+    "answer": "above 28 degrees for 6 minutes",
+    "evidence": [
+      "The C2S opens its roof vent when air temperature stays above 28 degrees for six consecutive minutes."
+    ],
+    "trap": "look-alike model"
+  },
+  {
+    "question": "What is the old fault Q7 called now?",
+    "answer": "Q17",
+    "evidence": [
+      "Firmware 3.5 renamed fault Q7 to Q17 on all controllers."
+    ],
+    "trap": "exact code"
+  },
+  {
+    "question": "Can the replacement relay board go into either model?",
+    "answer": "no, C2 only",
+    "evidence": [
+      "RL-8 | relay board | 12 V | fits C2 only"
+    ],
+    "trap": "table"
+  }
+]
