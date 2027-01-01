@@ -1,32 +1,55 @@
-# simple-rag
+# Local RAG with hybrid search and reranking
 
-A minimal RAG app in plain Python that runs locally with Ollama. No frameworks, no vector database.
+Ask questions about your own PDF, Markdown and text files, and see which passages the answer was based on. The models run on your machine through Ollama and sentence-transformers, so no API key is needed.
 
 ## How it works
-load notes -> split into paragraphs -> embed -> retrieve closest -> LLM answers
 
-## Run
-1. Install Ollama from https://ollama.com
-2. `ollama pull nomic-embed-text` and `ollama pull llama3.2:3b`
-3. `pip install -r requirements.txt`
-4. `python rag.py`
-5. Or launch the web UI: `streamlit run app.py`
+```mermaid
+flowchart LR
+    A[PDF, Markdown, text] --> B[Chunks with source, page, heading]
+    B --> C[(ChromaDB)]
+    Q[Question] --> D[Vector search]
+    Q --> E[BM25 keyword search]
+    C --> D
+    C --> E
+    D --> F[Reciprocal Rank Fusion]
+    E --> F
+    F --> G[Cross-encoder reranker]
+    G --> H[llama3.2:3b answers from the top 3]
+```
 
-## Roadmap
-- [x] Load multiple files and PDFs
-- [x] Better chunking with overlap
-- [x] Save embeddings in a vector database (Chroma)
-- [x] Show sources in answers
-- [x] Hybrid search (BM25 + vectors)
-- [x] Evaluation set for retrieval
-- [x] Web UI
+- **Chunking:** 120-word windows with 40 words of overlap. Markdown is split by heading first, PDFs page by page.
+- **Embeddings:** `nomic-embed-text`, stored in ChromaDB. Only new or changed chunks are embedded again.
+- **Retrieval:** vector search and BM25, combined with Reciprocal Rank Fusion, then reranked with `ms-marco-MiniLM-L-6-v2`.
+- **Interface:** a command line chat and a Streamlit web app with file upload and sources.
 
-## Retrieval Benchmark
+## Run it
 
-Measured via `python evaluate.py` across 110 indexed chunks in ChromaDB (`nomic-embed-text`):
+1. Install [Ollama](https://ollama.com).
+2. `ollama pull nomic-embed-text`
+3. `ollama pull llama3.2:3b`
+4. `pip install -r requirements.txt`
+5. `streamlit run app.py` (or `python rag.py` for the command line)
 
-| Method | Standard k=3 | Standard k=6 | Hard k=3 | Hard k=6 | Exact k=3 | Exact k=6 |
-|---|---|---|---|---|---|---|
-| Vector search (ChromaDB) | 24/24 (1.00), MRR 0.93 | 24/24 (1.00), MRR 0.93 | 12/17 (0.71), MRR 0.58 | 17/17 (1.00), MRR 0.64 | 8/12 (0.67), MRR 0.57 | 11/12 (0.92), MRR 0.62 |
-| Hybrid search (BM25 + RRF, wide=10) | 22/24 (0.92), MRR 0.88 | 24/24 (1.00), MRR 0.90 | 11/17 (0.65), MRR 0.44 | 13/17 (0.76), MRR 0.47 | 12/12 (1.00), MRR 0.81 | 12/12 (1.00), MRR 0.81 |
-| Hybrid + Reranker (`ms-marco-MiniLM-L-6-v2`, k=10 pool) | 24/24 (1.00), MRR 0.96 | 24/24 (1.00), MRR 0.96 | 9/17 (0.53), MRR 0.38 | 14/17 (0.82), MRR 0.45 | 12/12 (1.00), MRR 0.96 | 12/12 (1.00), MRR 0.96 |
+The reranker model is downloaded on the first question.
+
+## Retrieval benchmark
+
+Run with `python evaluate.py` over 110 chunks. The test documents in `data/` describe fictional products.
+
+| Method | Standard k=3 | Hard k=3 | Hard k=6 | Exact k=3 |
+|---|---|---|---|---|
+| Vector search | 24/24 | 12/17 | 17/17 | 8/12 |
+| Hybrid (BM25 + RRF) | 22/24 | 11/17 | 13/17 | 12/12 |
+| Hybrid + reranker | 24/24 | 9/17 | 14/17 | 12/12 |
+
+`k` is the number of chunks retrieved.
+
+**What this shows:** keyword search and reranking helped on exact-term questions, but did worse than plain vector search on the hard set. The app currently uses hybrid search with the reranker.
+
+## Limitations
+
+- The benchmark checks retrieval only, not whether the final answer is correct.
+- The test sets are small and use made-up documents.
+- `eval/hard_eval.py` expects an `eval/docs/` folder that is not in the repository. Use `evaluate.py`.
+- Scanned PDFs are not read, because there is no OCR.
