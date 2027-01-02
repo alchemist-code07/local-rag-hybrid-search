@@ -39,13 +39,13 @@ Run with `python evaluate.py` over 110 chunks. The test documents in `data/` des
 
 | Method | Standard k=3 | Hard k=3 | Hard k=6 | Exact k=3 |
 |---|---|---|---|---|
-| Vector search | 24/24 | 12/17 | 17/17 | 8/12 |
+| Vector search | 24/24 | 11/17 | 16/17 | 8/12 |
 | Hybrid (BM25 + RRF) | 22/24 | 11/17 | 13/17 | 12/12 |
-| Hybrid + reranker | 24/24 | 9/17 | 14/17 | 12/12 |
+| Hybrid + reranker | 24/24 | 9/17 | 13/17 | 12/12 |
 
 `k` is the number of chunks retrieved.
 
-**What this shows:** keyword search and reranking helped on exact-term questions, but did worse than plain vector search on the hard set. The app currently uses hybrid search with the reranker.
+**What this shows:** keyword search helped on exact-term questions. On the hard set at k=3, adding the reranker dropped two paraphrased questions that hybrid search alone passed. Four questions that need two separate passages failed with all three methods. The app currently uses hybrid search with the reranker.
 
 ## Limitations
 
